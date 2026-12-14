@@ -1,0 +1,181 @@
+{
+  "entities": {
+    "UtilityRecord": {
+      "title": "UtilityRecord",
+      "description": "Monthly electricity (by building and renewable energy) and water utility record for a faculty fiscal year.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the record owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fiscalYear": {
+          "type": "integer",
+          "description": "Thai Buddhist Era fiscal year (e.g., 2569)."
+        },
+        "monthIndex": {
+          "type": "integer",
+          "description": "Fiscal month index from 1 (October) to 12 (September)."
+        },
+        "monthLabel": {
+          "type": "string",
+          "description": "Display month and Buddhist year in Thai (e.g., ตุลาคม 2568).",
+          "minLength": 3,
+          "maxLength": 40
+        },
+        "mongkutUnits": {
+          "type": "number",
+          "description": "Electricity units (kWh) for Mongkut Samutwong Building."
+        },
+        "mongkutCost": {
+          "type": "number",
+          "description": "Electricity cost (THB) for Mongkut Samutwong Building."
+        },
+        "bldg1Units": {
+          "type": "number",
+          "description": "Electricity units (kWh) for Building 1."
+        },
+        "bldg1Cost": {
+          "type": "number",
+          "description": "Electricity cost (THB) for Building 1."
+        },
+        "bldg2Units": {
+          "type": "number",
+          "description": "Electricity units (kWh) for Building 2."
+        },
+        "bldg2Cost": {
+          "type": "number",
+          "description": "Electricity cost (THB) for Building 2."
+        },
+        "renewableUnits": {
+          "type": "number",
+          "description": "Renewable energy units (kWh)."
+        },
+        "renewableCost": {
+          "type": "number",
+          "description": "Renewable energy cost (THB)."
+        },
+        "totalElecUnits": {
+          "type": "number",
+          "description": "Total electricity units (kWh) across all buildings and renewable energy."
+        },
+        "totalElecCost": {
+          "type": "number",
+          "description": "Total electricity cost (THB) across all buildings and renewable energy."
+        },
+        "waterUnits": {
+          "type": "number",
+          "description": "Water consumption units (cubic meters)."
+        },
+        "waterCost": {
+          "type": "number",
+          "description": "Water cost (THB)."
+        },
+        "note": {
+          "type": "string",
+          "description": "Optional staff note for this monthly utility record.",
+          "maxLength": 300
+        },
+        "sourceRef": {
+          "type": "string",
+          "description": "Reference source or meter log citation.",
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when record was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when record was last updated."
+        }
+      },
+      "required": [
+        "ownerId",
+        "fiscalYear",
+        "monthIndex",
+        "monthLabel",
+        "mongkutUnits",
+        "mongkutCost",
+        "bldg1Units",
+        "bldg1Cost",
+        "bldg2Units",
+        "bldg2Cost",
+        "renewableUnits",
+        "renewableCost",
+        "totalElecUnits",
+        "totalElecCost",
+        "waterUnits",
+        "waterCost",
+        "note",
+        "sourceRef",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "FacultySettings": {
+      "title": "FacultySettings",
+      "description": "User-owned faculty configuration, budget targets, and seed tracking.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the settings owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "facultyName": {
+          "type": "string",
+          "description": "Faculty or department name.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "annualElecBudget": {
+          "type": "number",
+          "description": "Target annual electricity budget in THB."
+        },
+        "annualWaterBudget": {
+          "type": "number",
+          "description": "Target annual water budget in THB."
+        },
+        "seededFiscalYears": {
+          "type": "array",
+          "description": "List of fiscal years already imported from baseline reports (max 10)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update."
+        }
+      },
+      "required": [
+        "ownerId",
+        "facultyName",
+        "annualElecBudget",
+        "annualWaterBudget",
+        "seededFiscalYears",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/utilityRecords/{recordId}": {
+      "schema": {
+        "$ref": "#/entities/UtilityRecord"
+      },
+      "description": "Monthly electricity and water utility records owned by the authenticated staff member."
+    },
+    "/facultySettings/{userId}": {
+      "schema": {
+        "$ref": "#/entities/FacultySettings"
+      },
+      "description": "Per-user faculty name, annual budget limits, and seed history."
+    }
+  }
+}

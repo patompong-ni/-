@@ -1,0 +1,155 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Default deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Hardened Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isNonNegNumber(val, maxVal) {
+      return (val is int || val is float) && val >= 0 && val <= maxVal;
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidUtilityRecord(data) {
+      return data.keys().hasAll([
+        'ownerId', 'fiscalYear', 'monthIndex', 'monthLabel',
+        'mongkutUnits', 'mongkutCost',
+        'bldg1Units', 'bldg1Cost',
+        'bldg2Units', 'bldg2Cost',
+        'renewableUnits', 'renewableCost',
+        'totalElecUnits', 'totalElecCost',
+        'waterUnits', 'waterCost',
+        'note', 'sourceRef', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerId', 'fiscalYear', 'monthIndex', 'monthLabel',
+        'mongkutUnits', 'mongkutCost',
+        'bldg1Units', 'bldg1Cost',
+        'bldg2Units', 'bldg2Cost',
+        'renewableUnits', 'renewableCost',
+        'totalElecUnits', 'totalElecCost',
+        'waterUnits', 'waterCost',
+        'note', 'sourceRef', 'createdAt', 'updatedAt'
+      ])
+      && data.ownerId is string && isValidId(data.ownerId) && data.ownerId == request.auth.uid
+      && data.fiscalYear is int && data.fiscalYear >= 2500 && data.fiscalYear <= 2650
+      && data.monthIndex is int && data.monthIndex >= 1 && data.monthIndex <= 12
+      && data.monthLabel is string && data.monthLabel.size() >= 3 && data.monthLabel.size() <= 40
+      && isNonNegNumber(data.mongkutUnits, 10000000)
+      && isNonNegNumber(data.mongkutCost, 100000000)
+      && isNonNegNumber(data.bldg1Units, 10000000)
+      && isNonNegNumber(data.bldg1Cost, 100000000)
+      && isNonNegNumber(data.bldg2Units, 10000000)
+      && isNonNegNumber(data.bldg2Cost, 100000000)
+      && isNonNegNumber(data.renewableUnits, 10000000)
+      && isNonNegNumber(data.renewableCost, 100000000)
+      && isNonNegNumber(data.totalElecUnits, 40000000)
+      && isNonNegNumber(data.totalElecCost, 400000000)
+      && isNonNegNumber(data.waterUnits, 10000000)
+      && isNonNegNumber(data.waterCost, 100000000)
+      && data.note is string && data.note.size() <= 300
+      && data.sourceRef is string && data.sourceRef.size() <= 120
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidFacultySettings(data, userId) {
+      return data.keys().hasAll([
+        'ownerId', 'facultyName', 'annualElecBudget', 'annualWaterBudget', 'seededFiscalYears', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerId', 'facultyName', 'annualElecBudget', 'annualWaterBudget', 'seededFiscalYears', 'updatedAt'
+      ])
+      && data.ownerId is string && isValidId(data.ownerId) && data.ownerId == request.auth.uid && data.ownerId == userId
+      && data.facultyName is string && data.facultyName.size() >= 1 && data.facultyName.size() <= 120
+      && isNonNegNumber(data.annualElecBudget, 500000000)
+      && isNonNegNumber(data.annualWaterBudget, 100000000)
+      && data.seededFiscalYears is list && data.seededFiscalYears.size() <= 10
+      && (data.seededFiscalYears.size() == 0 || (data.seededFiscalYears[0] is int && data.seededFiscalYears[0] >= 2500 && data.seededFiscalYears[0] <= 2650))
+      && data.updatedAt is timestamp;
+    }
+
+    // --- Collection: utilityRecords ---
+    match /utilityRecords/{recordId} {
+      allow get: if isSignedIn() && isValidId(recordId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+
+      allow create: if isVerifiedUser()
+        && isValidId(recordId)
+        && isValidUtilityRecord(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(recordId)
+        && existing().ownerId == request.auth.uid
+        && isValidUtilityRecord(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'fiscalYear', 'monthIndex', 'monthLabel',
+          'mongkutUnits', 'mongkutCost',
+          'bldg1Units', 'bldg1Cost',
+          'bldg2Units', 'bldg2Cost',
+          'renewableUnits', 'renewableCost',
+          'totalElecUnits', 'totalElecCost',
+          'waterUnits', 'waterCost',
+          'note', 'sourceRef', 'updatedAt'
+        ]);
+
+      allow delete: if isVerifiedUser()
+        && isValidId(recordId)
+        && existing().ownerId == request.auth.uid;
+    }
+
+    // --- Collection: facultySettings ---
+    match /facultySettings/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && userId == request.auth.uid && existing().ownerId == request.auth.uid;
+      allow list: if false;
+
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && userId == request.auth.uid
+        && isValidFacultySettings(incoming(), userId)
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && userId == request.auth.uid
+        && existing().ownerId == request.auth.uid
+        && isValidFacultySettings(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'facultyName', 'annualElecBudget', 'annualWaterBudget', 'seededFiscalYears', 'updatedAt'
+        ]);
+
+      allow delete: if false;
+    }
+  }
+}
